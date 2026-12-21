@@ -81,11 +81,13 @@ for(let i=0;i<465;i++){
   coat.push([c,...point.toArray(),r,r*.96,r*.39,rot.x,rot.y,rot.z])
  }
 }
-base.visible=haze.visible=lint.visible=false
+base.visible=haze.visible=false
+// Keep a sparse veil of longer fibres, leaving clear gaps between locks.
+lint.visible=true
 const undercoat=[]
 for(let i=0;i<1270;i++){
  let [x,y,z]=surface(i,1270),k=.42+rand()*.53,r=.07+rand()*.075
- undercoat.push([y>.27?'#ffefd5':y<-.27?'#ffd3b3':'#ffdbbb',x*k,y*k,z*k*1.17,r*1.48,r*1.48,.94*r,rand()*3,rand()*3,rand()*3])
+ undercoat.push([y>.27?'#fff1d6':y<-.27?'#ffcca7':'#ffd7b2',x*k,y*k,z*k*1.17,r*1.48,r*1.48,.94*r,rand()*3,rand()*3,rand()*3])
 }
 const cushionWool=batch(body,undercoat)
 const fleece=batch(body,coat)
@@ -150,7 +152,12 @@ let ear=group(head3,k*.285,.154,-.06);ears.push(ear)
  }
 }
 let crown=[]
-for(let i=0;i<42;i++){let a=rand()*TAU,rad=sqrt(rand()),x=.31*rad*cos(a),z=.234*rad*sin(a)-.028,y=.37-.187*rad*rad+.067*sin(3*a),r=.037+rand()*.066;crown.push([cream,x,y,z,r,r*.91,r]);}
+for(let i=0;i<42;i++){let a=rand()*TAU,rad=sqrt(rand()),x=.31*rad*cos(a),z=.234*rad*sin(a)-.028,y=.37-.187*rad*rad+.051*sin(3*a),r=.037+rand()*.066;crown.push([cream,x,y,z,r,r*.91,r]);}
+// Uneven little locks catch overhead light along the crown.
+for(let j=0;j<16;j++){
+ let a=j*2.4,r=.039+.022*sin(1.38*j)**2
+ crown.push(['#fffef2',.236*cos(a),.396+.056*sin(j*3.36)-.055*cos(a)**2,.13*sin(a)-.018,r,r*1.22,r])
+}
 const tuft=batch(head3,crown);garland(head3,[[.11,.371,.09,.083,.35],[-.13,.356,.17,.067,-.28],[.037,.359,.203,.055,0]])
 // Keep the back of the head woolly when the lamb turns away from the camera.
 // Grow a continuous cap and nape from the actual rear surfaces.
@@ -225,7 +232,7 @@ function bloom(parent,x,y,z,r,light,dark,turn=0){
  let bud=group(parent,x,y,z);bud.userData.radius=r;bud.rotation.order='YXZ';bud.rotation.y=turn;bud.rotation.z=rand()*.9
  for(let i=0;i<5;i++){let a=i*TAU/5
  const branch=stems.includes(parent)
- let spread=branch?.557:scarlet?.563:rose?.537:.49
+ let spread=branch?.61:scarlet?.601:rose?.58:.565
  let pet=piece(bud,rose?'peachPetal':'petal',scarlet?'#ff5430':light==='#ffcab0'?'#ffa585':light,scarlet?'#d83118':light==='#ffcab0'?'#f46442':dark,-sin(a)*r*spread,cos(a)*r*spread,0,r*(.483+rand()*.055),a)
  if(branch){
   // Tilt outward petals around their tangents, lifting the rim above the core.
@@ -233,14 +240,10 @@ function bloom(parent,x,y,z,r,light,dark,turn=0){
   pet.position.z=r*.101
   pet.scale.y*=1+.09*sin(a+turn)
  }
- pet.scale.x*=branch?1.035:scarlet?1.053:1.02
+ pet.scale.x*=branch?.905:scarlet?.924:.91
  pet.scale.z*=scarlet?.68:1.18}
- ball(bud,scarlet?'#ffd05a':'#f47643',0,0,r*.19,r*.144,r*.144,r*.11)
- for(let j=0;j<10;j++){
- let a=j*2.4,q=r*(.24+.09*sin(j*8))
- wire(bud,[[0,0,r*.23],[cos(a)*q*.6,sin(a)*q*.6,r*.28],[cos(a)*q,sin(a)*q,r*.31]],r*.017,scarlet?'#ffca4e':'#ee642e')
- ball(bud,'#ffe8a1',cos(a)*q,sin(a)*q,r*.33,r*.044,r*.044,r*.04)}
- for(let j=0;j<7;j++)ball(bud,scarlet?'#ffda66':'#d74b24',cos(j*.899)*r*.225,sin(j*.899)*r*.225,r*.24,r*.051,r*.055,r*.05)
+ // Project the entire stamen cluster in the flower's frame, including on a picked bloom.
+ bud.userData.scarlet=scarlet
  return bud}
 const leaf=(par,x,y,z,r,rot)=>piece(par,'leaf','#a2b365','#52754e',x,y,z,r,rot)
 // Coordinates on the coat, +z toward chin, +x visible in the opening profile.
@@ -275,6 +278,14 @@ for(let [x,y,z,X,Y,Z] of [[-.78,.51,-.15,-1.1,.01,-.42],[-.73,.39,.78,-1.1,.003,
 }
 // Fork the upper and lower shoots from a common base; each terminal
 // carries a flower or a bud, and each leaf joins at the branch node.
+const flowerJoints=new WeakMap()
+function calyx(b){
+ let r=b.userData.radius
+ for(let j=0;j<5;j++){
+  let sepal=piece(b,'oval','#a5ae63','#637742',0,0,-.09*r,r*(.41+.04*cos(j*5)),j*TAU/5+.28)
+  sepal.userData.sepal=true
+ }
+}
 function spray(origin,tip,forks){
  // Trim internodes only, so petal and bud sizes stay consistent.
  // Keep the face opening clear; the reference branches rise from the back.
@@ -282,20 +293,23 @@ function spray(origin,tip,forks){
  tip=tip.map((v,i)=>i===2?min(v,-.06):v)
  const span=V(...tip).length(),trim=span>1.1?.79:span>.89?.82:.87
  tip=tip.map(v=>v*trim)
- let stem=group(body,...origin);stems.push(stem)
+ let terminal,baseStem,stem=group(body,...origin);stems.push(stem)
  const at=u=>[tip[0]*u*(.67+ .33*u),tip[1]*u,tip[2]*u+.035*sin(PI*u)]
  for(let i=0;i<4;i++){
  let a=i*.25
  let line=wire(stem,[at(a),at(a+.125),at(a+.25)],.0062,'#65643e')
+ if(i===0)baseStem=line
+ if(i===3)terminal=line
  line.userData.bias=i===0?-.22:0
 }
-let collar=at(.255)
+let collar=at(.25)
 let rose=bloom(stem,...collar,.115,'#ffdfbf','#ff9073',origin[0]>0?1.12:-1.18)
-rose.traverse(o=>o.userData.bias=.11);buds.push(rose)
+calyx(rose);flowerJoints.set(baseStem,rose);rose.traverse(o=>o.userData.bias=.11);buds.push(rose)
  for(let [u,dx,dy,dz,r,turn,pitch] of forks){
   dx*=.92;dy*=.92;dz*=.92
   let [x,y,z]=at(u),end=[x+dx,y+dy,z+dz]
-  if(u<1)wire(stem,[[x,y,z],[x+.56*dx,y+.41*dy,z+.59*dz],end],.0051,'#737347').userData.bias=-.041
+  let joint=u===1?terminal:wire(stem,[[x,y,z],[x+.56*dx,y+.41*dy,z+.59*dz],end],.0051,'#737347')
+  if(u<1)joint.userData.bias=-.041
   if(r<.07){
    // Follow the 3D terminal tangent, including its component towards the viewer.
    let tangent=V(...end).sub(u<1?V(x+.56*dx,y+.41*dy,z+.59*dz):V(...at(.96))).normalize()
@@ -305,6 +319,7 @@ rose.traverse(o=>o.userData.bias=.11);buds.push(rose)
   }
   else{
    let b=bloom(stem,...end,r*(u===1?1.19:1.1),turn>0?'#ffeed6':'#ffdfc3',turn>0?'#ff9f71':'#ff996a',turn)
+   calyx(b);flowerJoints.set(joint,b)
    b.rotation.order='YXZ';b.userData.pitch=pitch;b.traverse(o=>o.userData.bias=.075);buds.push(b)
   }
  }
@@ -353,7 +368,7 @@ spray([.29,.645,-.46],[.47,1.205,-.46],[
 spray([.43,.65,-.55],[.79,.425,-.7],[
  [.39,.08,.24,-.04,.053,1,0],[.64,.09,.21,-.18,.104,2.11,-.24],[1,0,0,0,.109,.62,-.38]])
 spray([-.37,.62,-.54],[-.56,1.215,-.704],[
- [.35,-.21,.17,.096,.092,-.87,-.53],[.47,.14,.228,.315,.108,-1.84,-.42],[.58,-.164,.104,-.26,.117,-2.39,-.17],[1,0,0,0,.158,-1.39,-.21]])
+ [.35,-.21,.17, .096,.092,-.87,-.53],[.47,.14,.228,.315,.108,-1.84,-.42],[.58,-.164,.104,-.26,.117,-2.39,-.17],[1,0,0,0,.158,-1.39,-.21]])
 spray([-.21,.75,-.2],[-.42,.94,-.045],[
  [.47,-.11,.2,-.21,.059,-1,0],[.65,.16,.25,.12,.055,-1,0],[1,0,0,0,.157,-1.27,-.67]])
 spray([.29,.74,.22],[.18,.47,-.14],[
@@ -377,15 +392,15 @@ let upper=group(root,k*.395,1.12,f*.61),lower=group(upper,0,-.575,0)
 ball(upper,'#f8be9d',0,-.152,0,.078,.231,.071)
 model(lower,'shin','#ffb699');legs.push({upper,lower,k,f})}
 
-let tail=group(body,0,.26,-1.14)
+let tail=group(body,0,.235,-1.095)
 let bob=model(tail,'bob','#fff6e4')
-tail.scale.set(1.07,1.2,1.16);bob.userData.bias=.112
+tail.scale.set(.79,.85,.82);bob.userData.bias=.044
 let tailTufts=[]
 for(let j=0;j<50;j++){
  let a=j*2.4,u=(j+.3)/50,r=.201*pow(sin(PI*u),.62),q=.043+.024*cos(j*4.62)**2
  tailTufts.push([j%4?'#fff5dc':'#fffef3',r*cos(a),.084*sin(PI*u)-.345*u+.89*r*sin(a),-.46*u-.56*r*sin(a),q,q,q*.74,a,.3,a])
 }
-let tailFlowers=batch(tail,tailTufts);tailFlowers.userData.floret=true;tailFlowers.userData.bias=.092
+let tailFlowers=batch(tail,tailTufts);tailFlowers.userData.floret=true;tailFlowers.userData.bias=.063
 const land=model(scene,'downs','#8dae78').geometry,verts=land.attributes.position
 // Fixed, repeating landscape. Keep the walking lane level and place every
 // blossom and stem on the same immutable surface, including across tile seams.
@@ -432,9 +447,9 @@ const garden=[]
 for(let i=0;i<32;i++)for(let j=-24;j<=24;j++){
  let id=i*71+j,a=id*2.39996
  let x=(i+.5)*.75-12+.29*sin(a*3.1),z=j*.76+.27*cos(a*5.7)
- if(abs(z)<1.55)continue
- garden.push({x,z,y:hill(x,z),a,height:.335+.145*sin(a),r:.154+.051*cos(3*a),
-  colors:[[cream,'#ffb574'],['#ffb586','#ff6e50'],['#ff7343','#e93721'],['#ffd2ac','#ff8366']][abs(id)%4]})
+ // Near-lens flowers fade out before entering the walking lane.
+ garden.push({x,z,y:hill(x,z),a,height:.315+.129*sin(a),r:.16+.055*cos(3*a),
+  colors:[[cream,'#ffb574'],['#ffcfaa','#ff8567'],['#ff653c','#ef3518'],['#ffe1c8','#ff9777']][abs(id)%4]})
 }
 let tallStems=[],tallBuds=[]
 for(let [x,z] of [[-10,-6.2],[-4.8,-6.54],[.8,-6.18],[6.8,-6.28],[10.4,-6.6],[-8,1.35],[-1.9,1.18],[4.1,1.4],[9.8,1.51]]){
@@ -472,6 +487,7 @@ let dust=[]
 for(let i=0;i<165;i++){let s=.008+rand()**5*.074,b=mesh(scene,tiny,i%3?cream:peach,0,0,rand()*12-7,s,s*.56,s*.19);dust.push(b)}
 
 const loosePigment=new Set([...drift,...dust,lightSeeds])
+const woolHits=new WeakMap()
 let hits=[],pressed=null,selected=null,prize=null,fly=0,returnAt=-10,held=0
 const charms=[]
 function charm(obj,type,r){
@@ -484,19 +500,20 @@ stems.forEach(s=>s.children.forEach(c=>{if(c.userData.botany?.[0]==='bud')charm(
 function hitAt(x,y){
  let best,score=Infinity
  for(let hit of hits){
-  let dist=Math.hypot(x-hit.x,y-hit.y)
-  if(dist>max(hit.type===4?9:hit.type===6?15:13,hit.r*1.12))continue
+  let dx=x-hit.x,dy=y-hit.y,range=max(hit.type===4?9:hit.type===6?15:13,hit.r*1.12)
+  if(dx*dx+dy*dy>range*range)continue
+  let dist=sqrt(dx*dx+dy*dy)
   let value=dist/max(hit.type===6?12:6,hit.r)+(hit.type===4?.63:0)+.42*hit.depth
   if(value<score){score=value;best=hit}
  }
- return best
+ return best&&{...best}
 }
 main.addEventListener('pointerdown',e=>{
  if(stage==='pick'&&!e.target.closest('button'))pressed={x:e.clientX,y:e.clientY,hit:hitAt(e.clientX,e.clientY)}
 })
 main.addEventListener('pointermove',e=>{
- if(pressed&&Math.hypot(e.clientX-pressed.x,e.clientY-pressed.y)>6)pressed=null
- if(stage==='pick')main.style.cursor=drag?'grabbing':hitAt(e.clientX,e.clientY)?'pointer':'grab'
+ if(pressed&&Math.hypot(e.clientX-pressed.x,e.clientY-pressed.y)>=6)pressed=null
+ if(stage==='pick'&&e.pointerType!=='touch')main.style.cursor=drag?'grabbing':hitAt(e.clientX,e.clientY)?'pointer':'grab'
 })
 main.addEventListener('pointercancel',()=>pressed=null)
 main.addEventListener('pointerup',e=>{
@@ -647,7 +664,7 @@ body.scale.set(.789+breathe*.011,.774+breathe*.012,.974+breathe*.005)
 let look=sin(az-root.rotation.y),curious=idle*max(0,cos(t*.69))**6,listen=idle*max(0,cos(t*1.13+.7))**8
 let nod=(1-cos(TAU*smooth((t-flight)/1.17)))*.14,graze=.5*(1+sin(t*.97))**3*.058*idle*(1-energy)*(1-fly)
 neck.rotation.x=-.085*energy*max(0,sin(dp.beat*.25-.62))**4+energy*(.079*cos(dp.beat-.75)-.038-.06*sin(dp.beat*.5))+graze*.68+nod-.09*curious+.038*sin(phase*2-.87)*speed-.135*speed*sin(PI*smooth((u-.58)/.32))+.055*restStep-rebound
-head3.rotation.x=.026*sin(t*2.62)+graze*.44+.045+nod*.4-.034*sin(phase*2-1.33)*speed
+head3.rotation.x=.026*sin(t*2.62)+graze*.44+.084+nod*.4-.034*sin(phase*2-1.33)*speed
 head3.rotation.y=dp.lead*energy+.052*energy*sin(dp.beat-.34)+(.156*sin(t*.92)+.08*sin(t*1.84))*(1-.78*energy)+.126*mx+.067*(1-p)+.27*look*p*idle+.3*sin(PI*smooth((u-.44)/.39))-.038*smooth((u-.78)/.22)+.052*sin(phase-.5)*speed
 head3.rotation.z=.114*energy*sin(dp.beat*.5-1)+.07*sin(t*1.14)+.069*cos(t*1.62)+.134*listen
 eyelid=1-.91*max(pow(max(0,cos(1.46*t+.38*sin(t))),170),pow(max(0,cos(t*2.04)),260))
@@ -657,10 +674,11 @@ tail.rotation.x=-.13+.085*sin(phase*2-.85)*speed+.07*sin(t*3.2)+.09*energy
 tail.rotation.y=wag*sin(t*7.3+.36*sin(t*2))
 tail.rotation.z=.53*wag*sin(t*7.3-.48)
 legs.forEach(l=>walkLeg(l,u,sway,bounce,restStep))
-az+=(target-az)*(1-Math.exp(-elapsed*(drag?18:8)))
+az=abs(target-az)<.00008?target:az+(target-az)*(1-Math.exp(-elapsed*(drag?18:8)))
 let angle=az
 let near=max(7.52,5.16/(w/h)),far=max(11.32,5.94/(w/h))
 let D=(near*p+max(10.3,6.12/(w/h))*(1-p))*(1-fly)+far*fly
+cam.userData.orbitDistance=D
 cam.position.set(x+D*sin(angle),1.73+tilt*D*(1-fly),D*cos(angle))
 cam.lookAt(x,(2.56-.61*p)*(1-fly)+2.31*fly,0)
 cam.updateMatrixWorld()
@@ -690,7 +708,7 @@ picks.forEach((b,i)=>{
  b.scale.setScalar((i===0?.92:1)*max(.0001,smooth((dist+.09)/.33)))
 })
 placePrize()
-hits=[]
+hits.length=0
 R.render(scene,cam)
 if(stage==='pick'){
  for(let {obj,type,r} of charms){
@@ -748,17 +766,43 @@ sound.onclick=async()=>{
 }
 requestAnimationFrame(frame)
 function software(){
-let g=view.getContext('2d'),ratio,cache=new WeakMap,stamps=new Map,sm=new T.Matrix4,vp=new T.Matrix4,cm=new T.Matrix4
+let g=view.getContext('2d'),ratio,cache=new WeakMap,pigments=new Map,sm=new T.Matrix4,vp=new T.Matrix4,cm=new T.Matrix4
 // Project the botanical meshes into a lower-resolution depth-of-field pass.
 const gardenCanvas=document.createElement('canvas'),brush=gardenCanvas.getContext('2d')
-function drawGarden(foc){
+const defocus=document.createElement('canvas'),soft=defocus.getContext('2d')
+let gardenKey
+// A cupped plum petal in its local frame. The rim lifts away from the
+// receptacle and curves inward slightly between the two rounded lobes.
+const rimColors=Array.from({length:65},(_,i)=>'rgb(255,'+Math.round(216+34*i/64)+','+Math.round(170+59*i/64)+')')
+const petalRim=[
+ [0,-1,.02],[-.37,-.84,.02],[-.93,-.39,.12],[-.91,.23,.24],
+ [-.90,.77,.36],[-.48,1.13,.41],[-.08,.96,.37],
+ [-.02,.93,.36],[.02,.93,.36],[.09,.97,.38],
+ [.49,1.12,.43],[.94,.74,.35],[.89,.18,.21],
+ [.86,-.41,.1],[.35,-.89,.03],[0,-1,.02]]
+function petalOutline(matrix,foc){
+ let m=matrix.elements,p=[]
+ for(let i=0;i<petalRim.length;i++){
+  let [x,y,z]=petalRim[i],k=-foc/(m[2]*x+m[6]*y+m[10]*z+m[14])
+  p.push(w*.5+k*(m[0]*x+m[4]*y+m[8]*z+m[12]),h*.5-k*(m[1]*x+m[5]*y+m[9]*z+m[13]))
+ }
+ return p
+}
+function tracePetal(ctx,p){
+ ctx.beginPath();ctx.moveTo(p[0],p[1])
+ for(let i=2;i<p.length;i+=6)ctx.bezierCurveTo(p[i],p[i+1],p[i+2],p[i+3],p[i+4],p[i+5])
+ ctx.closePath()
+}
+function drawGarden(foc,key){
+ if(key!==gardenKey){
+ gardenKey=key
  const scale=.42
  if(gardenCanvas.width!==Math.ceil(w*scale)||gardenCanvas.height!==Math.ceil(h*scale)){
   gardenCanvas.width=Math.ceil(w*scale);gardenCanvas.height=Math.ceil(h*scale)
  }
  brush.setTransform(scale,0,0,scale,0,0);brush.clearRect(0,0,w,h)
  const cx=cam.position.x-travel,cz=cam.position.z,front=[],dirX=sin(az),dirZ=cos(az)
- const reach=min(9,Math.hypot(cam.position.x-root.position.x,cz)-1.6)
+ const reach=min(9,cam.userData.orbitDistance-1.6)
  for(const plant of garden){
   const {x,z}=plant
   let dz=z-cz,dx=x-cx
@@ -770,13 +814,20 @@ function drawGarden(foc){
    front.push({plant,d,X:x+travel+24*k})
   }
  }
- const point=V(),matrix=new T.Matrix4()
+ const point=V(),matrix=new T.Matrix4(),petal=new T.Matrix4(),rotation=new T.Matrix4()
  function project(p){
   p.applyMatrix4(cam.matrixWorldInverse)
   return [w*.5-p.x*foc/p.z,h*.5+p.y*foc/p.z]
  }
  function shape(name,base,rz,size,light,dark){
   matrix.makeRotationZ(rz).scale(V(size,size,size)).premultiply(base)
+  if(name==='peachPetal'){
+   let p=petalOutline(matrix.multiplyMatrices(cam.matrixWorldInverse,matrix),foc)
+   tracePetal(brush,p)
+   let wash=brush.createLinearGradient(p[0],p[1],p[18],p[19])
+   wash.addColorStop(0,dark);wash.addColorStop(.72,light);wash.addColorStop(1,light)
+   brush.fillStyle=wash;brush.fill();return
+  }
   let pts=[],v=botanics[name][0]
   for(let i=0;i<v.length;i+=24)pts.push(project(point.fromArray(v,i).applyMatrix4(matrix)))
   let outline=hull(pts),ys=outline.map(p=>p[1])
@@ -790,31 +841,65 @@ function drawGarden(foc){
   let {y,z,a,height,r,colors}=plant
   let lean=.115*cos(a)
   let top=V(X+lean,y+height,z),[px,py]=project(top.clone()),rad=r*foc/d
-  if(py>h+rad*1.5)continue
-  brush.globalAlpha=.94*smooth((reach-d)/1.65)*smooth((d-.7)/.9)*smooth((py/h-.61)/.15)
+  if(py>h+rad*1.5||py<=h*.67)continue
+  brush.globalAlpha=.94*smooth((reach-d)/1.65)*smooth((d-.7)/.9)*smooth((py/h-.67)/.16)
   brush.strokeStyle='#63834b';brush.lineWidth=.022*foc/d
   brush.beginPath();brush.moveTo(...project(V(X,y,z)))
   brush.quadraticCurveTo(...project(V(X,y+height*.5,z)),px,py);brush.stroke()
   for(let k of [-1,1]){
    let u=.45+k*.14
-   let stem=new T.Matrix4().makeRotationY(a).setPosition(X+lean*u*u,y+height*u,z)
+   let stem=new T.Matrix4().makeRotationY(az+.4*sin(a)).setPosition(X+lean*u*u,y+height*u,z)
    shape('leaf',stem,k*1.05,r*.85,'#a0b858','#476d41')
   }
-  let flower=new T.Matrix4().makeRotationFromEuler(new T.Euler(-.58+.28*cos(a),a,0,'YXZ')).setPosition(top)
+  let flower=new T.Matrix4().makeRotationFromEuler(new T.Euler(-.14+.12*cos(a),az+.16*sin(a),0,'YXZ')).setPosition(top)
   for(let j=0;j<5;j++){
-   let angle=j*TAU/5+a
-   let petal=flower.clone().multiply(new T.Matrix4().makeTranslation(-sin(angle)*r*.49,cos(angle)*r*.49,0))
-   shape('peachPetal',petal,angle,r*.55,...colors)
+   let angle=j*TAU/5+a+.064*sin(j*7+a)
+   petal.multiplyMatrices(flower,rotation.makeTranslation(-sin(angle)*r*.607,cos(angle)*r*.607,0))
+   petal.multiply(rotation.makeRotationZ(angle)).multiply(rotation.makeRotationX(.26+.12*cos(angle)))
+   shape('peachPetal',petal,0,r*(.555+.035*cos(angle*3)),...colors)
   }
   let center=project(V(0,0,r*.13).applyMatrix4(flower))
-  brush.fillStyle='#ffb32c';brush.beginPath();brush.arc(...center,rad*.19,0,TAU);brush.fill()
+  let glow=brush.createRadialGradient(...center,0,...center,rad*.55)
+  glow.addColorStop(0,'#da2f11');glow.addColorStop(1,'#ff492000')
+  brush.fillStyle=glow;brush.beginPath();brush.arc(...center,rad*.55,0,TAU);brush.fill()
+  for(let i=0;i<9;i++){
+   let angle=a+i*TAU/9,q=r*(.34+.09*sin(i*4))
+   let tip=project(V(q*cos(angle),q*sin(angle),r*.24).applyMatrix4(flower))
+   brush.strokeStyle='#ff802c';brush.lineWidth=.052*rad
+   brush.beginPath();brush.moveTo(...center);brush.lineTo(...tip);brush.stroke()
+   brush.fillStyle=i%2?'#ffcd48':'#fff196';brush.beginPath();brush.arc(...tip,rad*.077,0,TAU);brush.fill()
+  }
  }
- g.save();g.globalAlpha=1;g.filter='blur('+min(4,h*.0036)*ratio+'px)'
- g.drawImage(gardenCanvas,0,0,w,h);g.restore()
+ // Downsample and blend shifted passes even on browsers without Canvas filters.
+ let dw=Math.ceil(w*.215),dh=Math.ceil(h*.215)
+ if(defocus.width!==dw||defocus.height!==dh){defocus.width=dw;defocus.height=dh}
+ soft.clearRect(0,0,dw,dh)
+ soft.globalCompositeOperation='lighter';soft.globalAlpha=.2
+ for(let [dx,dy] of [[0,0],[-.65,0],[.65,0],[0,-.65],[0,.65]])
+  soft.drawImage(gardenCanvas,dx,dy,dw,dh)
+ }
+ g.save();g.globalAlpha=1;g.imageSmoothingEnabled=true
+ g.drawImage(defocus,0,0,w,h);g.restore()
+}
+// Pigment stays in the local brush coordinates as a lock moves or turns.
+function granulate(f,variant){
+ let n=variant*971+53
+ const noise=()=> (n=n*16807%2147483647)/2147483647
+ f.save();f.setTransform(1,0,0,1,48,48)
+ for(let i=0;i<33;i++){
+  let t=noise()*TAU,d=36*sqrt(noise()),x=cos(t)*d,y=sin(t)*d
+  f.fillStyle=i%4===0?'#ffaf704d':i%3===0?'#fff4bd99':'#fffff1bd'
+  for(let j=0;j<6;j++){
+   let r=.58+noise()**3*2.55
+   f.beginPath();f.arc(x+noise()*11-5,y+noise()*11-5,r,0,TAU);f.fill()
+  }
+ }
+ f.restore()
 }
 function stamp(col,kind){
-let id=col+kind
-if(stamps.has(id))return stamps.get(id)
+let stamps=pigments.get(kind),id=col
+if(!stamps){stamps=new Map();pigments.set(kind,stamps)}
+let known=stamps.get(id);if(known)return known
 let a=document.createElement('canvas');a.width=a.height=96;let f=a.getContext('2d'),q=f.createRadialGradient(48,48,0,48,48,48)
 if(kind==='bud'){
  f.translate(48,48)
@@ -835,21 +920,43 @@ for(let j=0;j<5;j++){f.rotate(TAU/5);f.beginPath();f.ellipse(0,-19,16+(j%2)*2,21
 f.fillStyle=col===cream?'#ffc159':'#dc4725';f.beginPath();f.arc(0,0,10,0,TAU);f.fill()
 f.fillStyle='#ffe19c';for(let j=0;j<7;j++){f.rotate(TAU/7);f.fillRect(0,8,3,4)}
 stamps.set(id,a);return a}
+if(kind==='lock'){
+ let tone=col==='#fffbe5'?'#fffffa':col==='#ffe3c5'?'#fff7dc':'#ffe7c9'
+ q.addColorStop(0,col+'cc');q.addColorStop(.6,col+'66');q.addColorStop(1,col+'00')
+ f.fillStyle=q;f.fillRect(0,0,96,96)
+ f.translate(48,48)
+ for(let j=0;j<11;j++){
+  let a=j*2.4,x=cos(a)*(13+j*1.8),y=sin(a)*(15+j*1.4),r=16+5*sin(j*4)
+  let wash=f.createRadialGradient(x,y,0,x,y,r)
+  wash.addColorStop(0,tone+'ec');wash.addColorStop(.53,col+'a8');wash.addColorStop(1,col+'00')
+  f.fillStyle=wash;f.fillRect(x-r,y-r,2*r,2*r)
+  f.strokeStyle=tone+'db';f.lineWidth=2.4
+  f.beginPath();f.arc(x,y,r*.64,a-1.4,a+1.8);f.stroke()
+ }
+ granulate(f,7)
+ stamps.set(id,a);return a
+}
 if(kind==='floret'){
  let white=col==='#fffef3'
- q.addColorStop(0,col+'b3');q.addColorStop(.43,col+'5d');q.addColorStop(1,col+'00')
+ q.addColorStop(0,col+'bc');q.addColorStop(.44,col+'76');q.addColorStop(.82,col+'1e');q.addColorStop(1,col+'00')
  f.fillStyle=q;f.fillRect(0,0,96,96)
  f.translate(48,48)
  for(let j=0;j<5;j++){
   f.rotate(TAU/5)
   let hue=f.createRadialGradient(0,-15,0,0,-15,23)
   hue.addColorStop(0,white?'#fffff6':col);hue.addColorStop(.38,col);hue.addColorStop(.72,col+'e6');hue.addColorStop(1,col+'00')
-  f.fillStyle=hue;f.beginPath();f.ellipse(0,-17,12+j%2,17+.6*j,.09,0,TAU);f.fill()
+  f.fillStyle=hue;f.beginPath();f.ellipse(0,-16,12+j%3,16+.85*j,.13*sin(j*4),0,TAU);f.fill()
  }
  let pollen=f.createRadialGradient(0,0,0,0,0,10)
  pollen.addColorStop(0,white?'#ed8532':col);pollen.addColorStop(.55,white?'#ffbc66cf':'#ffdaa47a');pollen.addColorStop(1,'#fff7c800')
  f.fillStyle=pollen;f.fillRect(-10,-10,20,20)
- for(let j=0;j<70;j++){let a=rand()*TAU,r=rand()*38;f.fillStyle=j%4?'#ffffec80':'#ffe6aa83';f.fillRect(r*cos(a),r*sin(a),1.8,1.6)}
+ granulate(f,white?2:3)
+ // Broken, translucent curls around the wash, baked once per pigment.
+ for(let j=0;j<70;j++){
+  let a=rand()*TAU,r=sqrt(rand())*42
+  f.strokeStyle=j%4?'#fffef0a3':'#ffd59b70';f.lineWidth=1.2+j%3*.48
+  f.beginPath();f.arc(r*cos(a),r*sin(a),1.5+j%4*.57,a,a+2.4);f.stroke()
+ }
  stamps.set(id,a);return a}
 if(kind==='rice'){
  let grad=f.createRadialGradient(48,55,2,48,55,42)
@@ -885,28 +992,132 @@ if(kind==='patch'){
 if(kind==='wisp'){
  q.addColorStop(0,col+'a0');q.addColorStop(.54,col+'42');q.addColorStop(1,col+'00');f.fillStyle=q;f.fillRect(0,0,96,96)
  for(let i=0;i<125;i++){let a=rand()*TAU,r=rand()**.6*46
- f.fillStyle=i%4?col+'a6':'#fffaf09a';f.beginPath();f.ellipse(48+cos(a)*r,48+sin(a)*r,1+rand()*3,1+rand()*2,a,0,TAU);f.fill()}
+ f.strokeStyle=i%4?col+'b8':'#fffaf0bf';f.lineWidth=1+rand()*2.1;f.beginPath();f.arc(48+cos(a)*r,48+sin(a)*r,1.6+rand()*3.3,a,a+3.4);f.stroke()}
  stamps.set(id,a);return a}
 let soft=kind=='mist'||kind=='blur'||kind=='patch'
 q.addColorStop(0,col);q.addColorStop(soft?.24:.69,col+(soft?'df':'ff'));q.addColorStop(soft?.75:.87,col+(soft?'32':'dc'));q.addColorStop(1,col+'00')
 f.fillStyle=q;f.fillRect(0,0,96,96)
+if(kind==='mist')granulate(f,5)
 if(kind=='mist'||kind=='patch'){
 f.globalAlpha=kind=='patch'?.7:.34
 for(let i=0;i<650;i++){let ang=rand()*TAU,r=rand()**.69*46;f.fillStyle=i%11?col:'#fff1be';f.beginPath();f.arc(48+r*sin(ang),48+r*cos(ang),.6+rand()*2.7,0,TAU);f.fill()}}
 stamps.set(id,a);return a}
 function init(obj){
 let entries=[],col=obj.material.color
-if(obj.isInstancedMesh){for(let j=0;j<obj.count;j++){obj.getMatrixAt(j,sm);let color=new T.Color;obj.getColorAt(j,color);entries.push([sm.clone(),'#'+color.getHexString()])}}
-else if(obj.geometry.type=='TubeGeometry'){let a=obj.geometry.parameters;entries.push([a.path.getPoints(12), '#'+col.getHexString(),a.radius])}
+if(obj.isInstancedMesh){
+ let color=new T.Color
+ for(let j=0;j<obj.count;j++){
+  if(obj===lint&&j%4!==0)continue
+  obj.getMatrixAt(j,sm)
+  // Broader washes in the inner coat. Keep the outer locks and pick targets intact.
+  if(obj===cushionWool){
+   let p=sm.elements
+   if(Math.hypot(p[12],p[13],p[14]*.83)<.7){
+    if(j%2)continue
+    sm.scale(V(1.39,1.39,1.39))
+   }
+  }
+  obj.getColorAt(j,color);entries.push([sm.clone(),'#'+color.getHexString()])
+ }
+}
+else if(obj.geometry.type=='TubeGeometry'){let a=obj.geometry.parameters;entries.push([a.path.getPoints(8), '#'+col.getHexString(),a.radius])}
 else entries.push([obj.geometry===face?new T.Matrix4().makeScale(.42,.405,.36):new T.Matrix4,'#'+col.getHexString()])
+if(beds.has(obj)){
+ // Cull tiles in two-unit cells before examining each individual plant.
+ let cells=new Map()
+ for(let entry of entries){
+  let m=entry[0].elements,x=2*Math.floor(m[12]/2)+1,z=2*Math.floor(m[14]/2)+1,id=x+z*64
+  if(!cells.has(id))cells.set(id,{x,z,items:[]})
+  cells.get(id).items.push(entry)
+ }
+ entries.cells=Array.from(cells.values())
+}
 cache.set(obj,entries);return entries}
-let list=[],vec=new T.Vector3
+// Neighbouring front triangles cancel along their shared edge. Trace only
+// the remaining oriented loops, retaining concavities along the nose and ears.
+const contours=new WeakMap()
+function traceMesh(points,indices){
+ let data=contours.get(indices)
+ if(!data){
+  let n=indices.length,pairs=new Int32Array(n).fill(-1),edges=new Map()
+  for(let i=0;i<n;i++){
+   let a=indices[i],b=indices[i%3===2?i-2:i+1],other=edges.get(b*points.length+a)
+   if(other===undefined)edges.set(a*points.length+b,i)
+   else{pairs[i]=other;pairs[other]=i;edges.delete(b*points.length+a)}
+  }
+  data={pairs,front:new Uint8Array(n),next:new Int32Array(n),heads:new Int32Array(points.length)}
+  contours.set(indices,data)
+ }
+ let {pairs,front,next,heads}=data
+ heads.fill(-1)
+ for(let i=0;i<indices.length;i+=3){
+  let a=points[indices[i]],b=points[indices[i+1]],c=points[indices[i+2]]
+  front[i]=front[i+1]=front[i+2]=(b[0]-a[0])*(c[1]-a[1])>(c[0]-a[0])*(b[1]-a[1])
+ }
+ for(let i=0;i<indices.length;i++)if(front[i]&&(pairs[i]<0||!front[pairs[i]])){
+  let v=indices[i];next[i]=heads[v];heads[v]=i
+ }
+ for(let j=0;j<points.length;j++)while(heads[j]>=0){
+  let v=j
+  g.moveTo(points[v][0],points[v][1])
+  do{
+   let edge=heads[v];heads[v]=next[edge]
+   v=indices[edge%3===2?edge-2:edge+1]
+   g.lineTo(points[v][0],points[v][1])
+  }while(v!==j&&heads[v]>=0)
+  g.closePath()
+ }
+}
+const objectView=new T.Matrix4()
+let list=[],vec=new T.Vector3,bedKey,paintKey
+// Reuse transient draw records. Ground cache entries retain their own storage.
+const transient=[],visibleCells=[],projectedForms=new WeakMap()
+let usedRecords=0
+function dab(depth,x,y,sx,sy,angle,color,kind,tint=0,density=1){
+ let record=transient[usedRecords]
+ if(!record)transient.push(record=new Array(10))
+ usedRecords++
+ record[0]=depth;record[1]=x;record[2]=y;record[3]=sx;record[4]=sy
+ record[5]=angle;record[6]=color;record[7]=kind;record[8]=tint;record[9]=density
+ list.push(record)
+}
+// Partition by depth before sorting. Exact depth and insertion order are
+// retained inside each interval so sepals and stems keep their tiny offsets.
+const slices=Array.from({length:2048},()=>[])
+function depthOrder(){
+ for(let i=0;i<list.length;i++){
+  let item=list[i]
+  slices[max(0,min(2047,Math.floor(item[0]*64)))].push(item)
+ }
+ let out=0
+ for(let i=2047;i>=0;i--){
+  let bucket=slices[i],n=bucket.length
+  if(!n)continue
+  if(n>32)bucket.sort((a,b)=>b[0]-a[0])
+  else for(let j=1;j<n;j++){
+   let v=bucket[j],k=j
+   while(k>0&&bucket[k-1][0]<v[0]){bucket[k]=bucket[k-1];k--}
+   bucket[k]=v
+  }
+  for(let j=0;j<n;j++)list[out++]=bucket[j]
+  bucket.length=0
+ }
+}
+const meadowLayer=document.createElement('canvas')
+const bedCache=new Map()
 const source=noonDirection
-let shadeSamples=[]
+const shadeBands=Array.from({length:32},()=>[])
+let shadeScale=1
+function clampBand(y){return min(31,max(0,Math.floor(y*32/h)))}
 function shadeCoat(pt,r){
  let p=pt.clone().addScaledVector(source,-.19)
  p.project(cam)
- shadeSamples.push([w*(1+p.x)/2,h*(1-p.y)/2,r,cam.position.distanceTo(pt)])
+ let depth=cam.position.distanceTo(pt),y=h*(1-p.y)/2
+ let sample=[w*(1+p.x)/2,y,r,depth]
+ // At the nearest allowed depth the projected shadow has its largest radius.
+ let bound=r*shadeScale/max(.5,depth-.12)
+ let first=clampBand(y-bound),last=clampBand(y+bound)
+ for(let j=first;j<=last;j++)shadeBands[j].push(sample)
 }
 function groundWash(pt,rx,ry,strength){
  let xy=pt.clone().project(cam)
@@ -933,69 +1144,117 @@ for(let k=0;k<3;k++){
   g.lineTo(i,horizon+h*(slope+.036*k-.019))}
  g.lineTo(w,h);g.lineTo(0,h);g.fill()
 }
-list.length=0;shadeSamples=[]
+list.length=0;usedRecords=0;shadeScale=foc
+for(let band of shadeBands)band.length=0
+const key=[w,h,foc,travel,az,...cam.matrixWorld.elements].join(',')
+const settled=key===bedKey,paintID=key+':'+ratio
+if(!settled){bedCache.clear();bedKey=key}
+const sinAz=sin(az),cosAz=cos(az)
 let coatCenter=body.getWorldPosition(V()).applyMatrix4(cam.matrixWorldInverse)
 let sight=head3.worldToLocal(cam.position.clone()).normalize(),headCenter=head3.getWorldPosition(V()),lightScreen=source.clone().transformDirection(cam.matrixWorldInverse)
-shadeCoat(headCenter,.44);shadeCoat(tail.localToWorld(V(0,-.12,-.28)),.17)
+shadeCoat(headCenter,.44);shadeCoat(tail.localToWorld(V(0,-.12,-.28)),.105)
 for(let ear of ears)shadeCoat(ear.localToWorld(V(.31,.02,-.08)),.22)
 for(let b of picks)if(b.visible)shadeCoat(b.getWorldPosition(V()),.16)
 for(let b of buds)if(b.visible)shadeCoat(b.getWorldPosition(V()),b.userData.radius*.88)
 
 // Project the exposed facial surface each frame. Keep wool on the crown
 // and nape, including when the head turns away from the viewer.
-let faceGuard=null,guardBounds
+let faceGuard=null,guardBounds,cheekEdge=[]
+const bloomCenters=new Map()
 let feet=legs.map(l=>l.lower.localToWorld(V(0,-.535,0)))
 scene.traverseVisible(obj=>{
+if(obj.userData.radius){
+ let m=cm.multiplyMatrices(cam.matrixWorldInverse,obj.matrixWorld).elements
+ let projection=-foc/m[14]
+ let size=obj.userData.radius*projection*Math.hypot(m[0],m[1],m[2])
+ bloomCenters.set(obj,[w*.5+m[12]*projection,h*.5-m[13]*projection,size,stems.includes(obj.parent),-m[14]])
+ let front=smooth((m[10]/Math.hypot(m[8],m[9],m[10])+.025)/.31)
+ if(front>0&&m[14]<-.1){
+  let r=obj.userData.radius,points=[]
+  // Bent filaments rise from the heart above the petals.
+  for(let j=-1;j<10;j++){
+   let a=j*2.4,q=j<0?0:r*(.265+.091*sin(j*8)),x=q*cos(a),y=q*sin(a),z=r*(j<0?.16:.25+.04*sin(a))
+   let f=-foc/(m[14]+m[2]*x+m[6]*y+m[10]*z)
+   points.push(w*.5+(m[12]+m[0]*x+m[4]*y+m[8]*z)*f,h*.5-(m[13]+m[1]*x+m[5]*y+m[9]*z)*f)
+  }
+
+  list.push([-m[14]-(obj.userData.bias||0)-.001,points,obj.userData.scarlet,size,front,0,0,'pollen'])
+ }
+ return
+}
 if(!obj.isMesh||obj.geometry===land||obj===shadow)return
-let bias=obj.userData.bias||0,world=new T.Matrix4().multiplyMatrices(cam.matrixWorldInverse,obj.matrixWorld)
+let bias=obj.userData.bias||0,world=objectView.multiplyMatrices(cam.matrixWorldInverse,obj.matrixWorld)
 // Keep a flower's centre and petals together across depth-sort ties.
 let flower=obj.parent.userData.radius?obj.parent:null
-let stamen=1;if(flower&&!obj.userData.botany){
- let m=flower.matrixWorld.elements,c=cam.matrixWorldInverse.elements
+let joint=obj.geometry.type==='TubeGeometry'?flowerJoints.get(obj):null,back=false
+if(joint||obj.userData.sepal){
+ let m=(joint||flower).matrixWorld.elements,c=cam.matrixWorldInverse.elements
  let side=m[8]*c[2]+m[9]*c[6]+m[10]*c[10]
- stamen=smooth((side+.08)/.32);if(!stamen)return
+ back=side<0
+ if(obj.userData.sepal){if(!back)return}
+
 }
-let layer=flower?-vec.setFromMatrixPosition(flower.matrixWorld).applyMatrix4(cam.matrixWorldInverse).z-bias:null
+let layer=flower?bloomCenters.get(flower)[4]-bias:null
 if(obj.userData.botany){
 let [shape,light,dark]=obj.userData.botany,pp=obj.geometry.attributes.position,pts=[],z=-world.elements[14]
 if(z<.1)return
+if(flower&&(shape==='petal'||shape==='peachPetal')){
+
+
+ list.push([layer+obj.position.y*.00025,petalOutline(world,foc),light,0,0,0,dark,'corolla',
+  bloomCenters.get(flower)])
+ return
+}
 if(shape==='bud'){
  let p=world.elements,sz=foc/z,rx=sz*Math.hypot(p[0],p[1],p[2]),ry=sz*Math.hypot(p[4],p[5],p[6])
  let length=Math.hypot(p[4],p[5])*sz,axis=Math.atan2(p[4]+p[12]*p[6]/z,p[5]+p[13]*p[6]/z)
  list.push([z-bias,w*.5+p[12]*sz,h*.5-p[13]*sz,.86*rx,.78*ry+.4*length,axis,light,'bud']);return
 }
 if(shape==='oval'){
- for(let j=0;j<pp.count;j+=2){
+ for(let j=0;j<pp.count;j+=obj.userData.sepal?9:5){
   vec.fromBufferAttribute(pp,j).applyMatrix4(world)
   pts.push([w*.5-vec.x*foc/vec.z,h*.5+vec.y*foc/vec.z])
  }
- list.push([z+.018,hull(pts),light,0,0,0,dark,'oval']);return
+ list.push([obj.userData.sepal?layer-.003:z+.018,hull(pts),light,0,0,0,dark,obj.userData.sepal?'sepal':'oval']);return
 }
 let flat=shape==='star'||shape==='heart'
-for(let j=shape==="star"?1152:flat?160:shape==='orange'?0:40;j<(shape==="star"?1344:flat?200:shape==='orange'?360:320);j+=flat||shape==='orange'?1:2){
+for(let j=shape==="star"?1152:flat?160:shape==='orange'?0:40;j<(shape==="star"?1344:flat?200:shape==='orange'?360:320);j+=flat||shape==='orange'?1:3){
 vec.fromBufferAttribute(pp,j).applyMatrix4(world)
 pts.push([w*.5-vec.x*foc/vec.z,h*.5+vec.y*foc/vec.z])}
-let center=flower&&vec.setFromMatrixPosition(flower.matrixWorld).applyMatrix4(cam.matrixWorldInverse)
-list.push([flower?layer+obj.position.y*.00025:z-bias,flat?pts:hull(pts),light,0,0,0,dark,flower?'corolla':shape==='orange'||shape==='star'?shape:'botany',flower&&[w*.5+center.x*foc/-center.z,h*.5-center.y*foc/-center.z,flower.userData.radius*foc/-center.z,stems.includes(flower.parent)]]);return}
+list.push([z-bias,flat?pts:hull(pts),light,0,0,0,dark,shape==='orange'||shape==='star'?shape:'botany']);return}
 
 if(obj.name==='lining')return
 if(obj.name&&form[obj.name]){
-let pts=[],pp=obj.geometry.attributes.position,depth=0
-for(let i=0;i<pp.count;i++){vec.fromBufferAttribute(pp,i).applyMatrix4(world);depth-=vec.z;pts.push([w*.5-vec.x*foc/vec.z,h*.5+vec.y*foc/vec.z])}
+let pts=projectedForms.get(obj),pp=obj.geometry.attributes.position,depth=0
+const stride=obj.name==='cloud'?5:obj.name==='bob'?3:1
+if(!pts){
+ pts=Array.from({length:Math.ceil(pp.count/stride)},()=>[0,0])
+ projectedForms.set(obj,pts)
+}
+const vertices=pp.array,mat=world.elements
+for(let i=0,j=0;i<vertices.length;i+=3*stride,j++){
+ let x=vertices[i],y=vertices[i+1],z=vertices[i+2]
+ let d=-(mat[2]*x+mat[6]*y+mat[10]*z+mat[14]),k=foc/d
+ depth+=d
+ pts[j][0]=w*.5+(mat[0]*x+mat[4]*y+mat[8]*z+mat[12])*k
+ pts[j][1]=h*.5-(mat[1]*x+mat[5]*y+mat[9]*z+mat[13])*k
+}
 if(obj===faceMesh&&sight.z>-.64){
  const threshold=.173+.079*smooth((.56-sight.z)/.7)+.38*smooth(-sight.z/.64)
  const edge=[]
  for(let i=0;i<pp.count;i+=2){
   const y=pp.getY(i)
-  if(pp.getZ(i)>threshold+.127*smooth((y-.116)/.17)+.061*smooth((-y-.145)/.17))edge.push(pts[i])
+  if(pp.getZ(i)>threshold+.127*smooth((y-.116)/.17)+.061*smooth((-y-.145)/.17))edge.push([pts[i][0],pts[i][1],pp.getZ(i),y])
  }
  if(edge.length>=3){
   let outline=hull(edge),xs=outline.map(p=>p[0]),ys=outline.map(p=>p[1])
   guardBounds=[min(...xs),max(...xs),min(...ys),max(...ys)]
   faceGuard=new Path2D()
   faceGuard.rect(0,0,w,h)
-  faceGuard.moveTo(...outline[0])
-  for(let p of outline)faceGuard.lineTo(...p)
+  // Only soften the seam at the base of the cheek. Leave the nose silhouette sharp.
+  cheekEdge=outline.filter(p=>p[2]<.34&&p[3]<.21)
+  faceGuard.moveTo(outline[0][0],outline[0][1])
+  for(let p of outline)faceGuard.lineTo(p[0],p[1])
   faceGuard.closePath()
  }
 }
@@ -1012,6 +1271,10 @@ if(obj.userData.lip&&sight.x*obj.userData.lip<-.39)return
 let kind=loosePigment.has(obj)?'spark':obj===lint?'wisp':obj===meadow?'petal':obj===bushes?'patch':obj===haze||obj===base||obj===throat||obj===lint||obj===tuft||obj===cushionWool?'mist':obj===fleece||obj.userData.floret?'floret':'ink'
 // Draw all adjacent sections crossing the frustum; never recycle individual flowers.
 const planted=beds.has(obj)
+if(obj===bushes&&paintKey===paintID)return
+const fixed=planted&&obj!==cushions
+if(fixed&&bedCache.has(obj)){for(let entry of bedCache.get(obj))list.push(entry);return}
+let startIndex=list.length
 const margin=(cam.position.z+12.4)*w/(2*foc)+2
 const range=abs(sin(az))<.0001&&cos(az)>0?margin:Math.max(31,margin)
 const first=planted?Math.ceil((cam.position.x-travel-range-12)/widthOfBed):0
@@ -1019,19 +1282,38 @@ const last=planted?Math.floor((cam.position.x-travel+range+12)/widthOfBed):0
 for(let tile=first;tile<=last;tile++){
  let offset=planted?travel+tile*widthOfBed:0
  let local=planted?world.clone().multiply(new T.Matrix4().makeTranslation(offset,0,0)):world
- for(let [m,col,radius] of cache.get(obj)||init(obj)){
-if(radius){let path=m.map(p=>{vec.copy(p).applyMatrix4(world);return [w*.5-vec.x*foc/vec.z,h*.5+vec.y*foc/vec.z]});list.push([flower?layer-.0003:-vec.z-bias,path,col,stamen*radius*foc/-vec.z]);continue}
+ let entries=cache.get(obj)||init(obj)
+ if(planted){
+  let visible=visibleCells;visible.length=0
+  for(let cell of entries.cells){
+   let x=cell.x+offset-cam.position.x,z=cell.z-cam.position.z
+   let d=-x*sinAz-z*cosAz
+   if(d< -1.1||d>31.42||abs(x*cosAz-z*sinAz)>(d+1.42)*w/(2*foc)+3.02)continue
+   visible.push(...cell.items)
+  }
+  entries=visible
+ }
+ for(let [m,col,radius] of entries){
+if(radius){let path=m.map(p=>{vec.copy(p).applyMatrix4(world);return [w*.5-vec.x*foc/vec.z,h*.5+vec.y*foc/vec.z]});list.push([-vec.z-(joint?joint.userData.bias+(back?.001:-.003):bias),path,col,radius*foc/-vec.z]);continue}
 if(planted){
  let x=m.elements[12]+offset-cam.position.x,z=m.elements[14]-cam.position.z
- let depth=-x*sin(az)-z*cos(az)
- if(depth<.32||depth>30||abs(x*cos(az)-z*sin(az))>depth*w/(2*foc)+1.6)continue
+ let depth=-x*sinAz-z*cosAz
+ if(depth<.32||depth>30||abs(x*cosAz-z*sinAz)>depth*w/(2*foc)+1.6)continue
 }
 cm.multiplyMatrices(local,m)
 let a=cm.elements,d=-a[14];if(d<.5)continue
+// Omit buried fibres on the far side, keeping a broad band at the silhouette.
+if(obj===fleece||obj===cushionWool){
+ let behind=coatCenter.z-a[14]
+ if(behind>.63&&Math.hypot(a[12]-coatCenter.x,a[13]-coatCenter.y)<.56)continue
+}
 let f=foc/d,x=w*.5+a[12]*f,y=h*.5-a[13]*f
 if(x< -80||x>w+80||y< -80||y>h+80)continue
 if(obj===cushions){
  let px=m.elements[12]+offset,pz=m.elements[14],height=m.elements[5],shade=0
+ let r=m.elements[0]*f,high=height*f
+ let radius=max(r*1.26,high*1.04+r*.13)*1.48
+ if(x+radius<0||x-radius>w||y+radius<0||y-radius>h)continue
  for(let p of feet){
   let d2=(px-p.x)**2+(pz-p.z)**2
   if(d2<.17){
@@ -1046,8 +1328,7 @@ if(obj===cushions){
   let c=parseInt(col.slice(1),16),l=1-Math.round(dim*8)/8
   pigment='#'+((1<<24)+(Math.round((c>>16)*l)<<16)+(Math.round(((c>>8)&255)*l)<<8)+Math.round((c&255)*(.4+.6*l))).toString(16).slice(1)
  }
- let r=m.elements[0]*f,high=height*f
- list.push([d-.024,x,y,r*1.26,high*1.04+r*.13,.31*sin(m.elements[12]*6.283+pz*2),pigment,'rice']);continue
+ dab(d-.024,x,y,r*1.26,high*1.04+r*.13,.31*sin(m.elements[12]*6.283+pz*2),pigment,'rice');continue
 }
 let u=a[0]*a[0]+a[4]*a[4]+a[8]*a[8],v=a[1]*a[1]+a[5]*a[5]+a[9]*a[9],b=a[0]*a[1]+a[4]*a[5]+a[8]*a[9],delta=sqrt((u-v)**2+4*b*b)
 let sx=sqrt((u+v+delta)/2)*f,sy=sqrt(max(0,(u+v-delta)/2))*f
@@ -1058,7 +1339,10 @@ if(obj===lint){
  const seed=m.elements[12]*14+m.elements[14]*9+m.elements[13]*12
  const wave=sin(t*1.36+seed)+.44*sin(t*2.4+seed*.6)
  x+=wave*f*.024;y+=.019*f*cos(t*1.81+seed)
- sx*=1.48+.28*wave;sy*=1.64}
+ sx*=1.18+.16*wave;sy*=1.32
+ let height=a[13]-coatCenter.y
+ col=height>.38?'#fffde7':height>-.04?'#fff0d4':'#ffdac3'
+}
 if(kind==='floret'){
  let p=m.elements,phase=p[12]*4+p[13]*5+p[14]*3
  let flutter=.009*sin(1.58*t+phase)+.004*sin(2.62*t+phase)+.007*sin(phase*.42+t*4.2)
@@ -1066,50 +1350,89 @@ if(kind==='floret'){
  sy=max(sy,sx*.62)
  x+=f*flutter*.5;y+=f*flutter
  if(selected?.instance===m)continue
- if(stage==='pick')
-  hits.push({instance:m,type:4,x,y,r:sx*1.16,depth:d})
- let tint=0
- for(let [xx,yy,r,dist] of shadeSamples){
+ let brushKind=kind
+ let tint=0,shadeSamples=shadeBands[clampBand(y)]
+ for(let j=0;j<shadeSamples.length;j++){
+  let sample=shadeSamples[j],dist=sample[3]
   if(d<dist-.12||d>dist+.95)continue
-  let q=((x-xx)**2+(y-yy)**2)/(r*f)**2
+  let xx=sample[0],yy=sample[1],reach=sample[2]*f
+  if(abs(x-xx)>=reach||abs(y-yy)>=reach)continue
+  let q=((x-xx)**2+(y-yy)**2)/(reach*reach)
   if(q<1)tint=max(tint,smooth(1-q)*.46)
  }
  let center=coatCenter
  let side=(a[12]-center.x)*lightScreen.x+(a[13]-center.y)*lightScreen.y+(a[14]-center.z)*lightScreen.z
  tint+= .33*smooth((.015-side)/.94)
  tint*=obj===faceFlowers||obj===neckFleece||obj===backFleece||obj===skullLocks||obj===napeLocks?.13:.31
- let density=obj===fleece?(col==='#fffef3'?.84:.18+.41*smooth((side+.22)/.91)):1
- if(obj===fleece)density*=.41+.59*smooth((p[13]+.65+.11*sin(p[12]*6+p[14]*4))/.71)
+ let density=obj===fleece?(col==='#fffef3'?.81:.155+.38*smooth((side+.22)/.91)):1
+ if(obj===fleece){
+  let rim=smooth((.46-abs(a[14]-center.z))/.41)
+  let sun=smooth((side+.18)/.8)
+  density*=(.32+.68*smooth((p[13]+.65+.11*sin(p[12]*6+p[14]*4))/.71))*(.84+.20*sun)
+  sx*=1+.18*rim;sy*=1+.22*rim
+  if(col!=='#fffef3'){
+   const puff=.5+.5*sin(11*p[12]+5*p[14])*cos(13*p[13]-p[14]*4)
+   density*=.8+.59*puff-.16*rim+.25*rim*sun
+   let pigment=p[13]+.34*(puff-.5)
+   col=pigment>.41?'#fffbe5':pigment>-.18?'#ffe3c5':'#ffd2b3'
+   sx*=1+.23*puff;sy*=1+.26*puff
+   let lift=.067*rim*puff*f
+   x+=lift*(a[12]-center.x);y-=lift*(a[13]-center.y)
+   brushKind='lock'
+  }else density*=1.2
+ }
  if(obj===faceFlowers)density*=.68+.26*smooth((p[13]+.2)/.48)
- list.push([d-.022-bias,x,y,sx,sy,phase*.87+.07*sin(t*1.52+phase),col,kind,tint,density]);continue}
+ if(stage==='pick'){
+  let hit=woolHits.get(m)
+  if(!hit){hit={instance:m,type:4};woolHits.set(m,hit)}
+  hit.x=x;hit.y=y;hit.r=sx*1.16;hit.depth=d;hits.push(hit)
+ }
+ dab(d-.022-bias,x,y,sx,sy,phase*.87+.07*sin(t*1.52+phase),col,brushKind,tint,density);continue}
 
-if(obj===lightSeeds){let k=.84+.5*sin(t*2.45+m.elements[12]*17+m.elements[14]*8);sx*=k;sy*=k}
+if(obj===lightSeeds){let k=1.46+.39*sin(t*2.45+m.elements[12]*17+m.elements[14]*8);sx*=k;sy*=k}
 if(sx<.2||sy<.04)continue
-sx*=stamen;sy*=stamen;let rad=sqrt(a[2]**2+a[6]**2+a[10]**2)
+let rad=sqrt(a[2]**2+a[6]**2+a[10]**2)
 if(obj.geometry===face){y+=.018*f;sy*=.98}
-list.push([flower?layer-.0005-obj.position.z*.001:d-bias+(obj===bushes?.51:obj===meadow?-.17:obj.parent.parent===head3&&obj.parent!==neck?-.055:0)-rad*(kind=="mist"?.1:.48),x,y,sx,sy,(obj===meadow)?m.elements[12]*5.17+m.elements[14]*3.14:-.5*Math.atan2(2*b,u-v),col,kind])}}
+let depth=d-bias+(obj===bushes?.51:obj===meadow?-.17:obj.parent.parent===head3&&obj.parent!==neck?-.055:0)-rad*(kind==="mist"?.1:.48)
+let rotation=obj===meadow?m.elements[12]*5.17+m.elements[14]*3.14:-.5*Math.atan2(2*b,u-v)
+if(fixed)list.push([depth,x,y,sx,sy,rotation,col,kind])
+else dab(depth,x,y,sx,sy,rotation,col,kind)
+}}
+if(fixed)bedCache.set(obj,list.slice(startIndex))
 })
 vec.set(0,.07,0).applyMatrix4(root.matrixWorld).applyMatrix4(vp);let s=foc/cam.position.distanceTo(root.position)
 // Keep all projected petals in front of neighbouring leaves at grazing angles.
-let petals=list.filter(e=>e[7]==='corolla')
+
 for(let item of list)if(item[7]==='oval'){
  let xs=item[1].map(p=>p[0]),ys=item[1].map(p=>p[1])
  let l=min(...xs),r=max(...xs),top=min(...ys),bottom=max(...ys),d=item[0]
- for(let pet of petals){
-  if(pet[0]<d||pet[0]-d>.64)continue
-  let [x,y,flowerRadius]=pet[8],radius=flowerRadius*.62
+ for(let [bloom,pet] of bloomCenters){
+  let depth=pet[4]-(bloom.userData.bias||0)
+  if(depth<d||depth-d>.64)continue
+  let [x,y,flowerRadius]=pet,radius=flowerRadius*.62
   if(x+radius<l||x-radius>r||y+radius<top||y-radius>bottom)continue
-  item[0]=max(item[0],pet[0]+.003)
+  item[0]=max(item[0],depth+.003)
  }
 }
-list.sort((a,b)=>b[0]-a[0])
+depthOrder()
 // Paint the meadow pigment under cast shadows and the individual stems over them.
-for(let [depth,x,y,sx,sy,ang,col,kind] of list)if(kind==='patch'){
+const output=g
+if(settled&&paintKey!==paintID){
+ meadowLayer.width=Math.ceil(w*ratio);meadowLayer.height=Math.ceil(h*ratio)
+ g=meadowLayer.getContext('2d')
+ paintKey=paintID
+}
+if(g!==output||paintKey!==paintID)for(let row of list)if(row[7]==='patch'){
+ let depth=row[0],x=row[1],y=row[2],sx=row[3],sy=row[4],ang=row[5],col=row[6],kind=row[7]
  let C=cos(ang)*ratio,S=sin(ang)*ratio
  g.setTransform(C,S,-S,C,x*ratio,y*ratio);g.globalAlpha=1-.27*smooth((depth-13)/2)
  sx*=1.26;sy*=1.32;g.drawImage(stamp(col,kind),-sx,-sy,2*sx,2*sy)
 }
 g.setTransform(ratio,0,0,ratio,0,0)
+if(paintKey===paintID){
+ g=output;g.globalAlpha=1;g.setTransform(1,0,0,1,0,0)
+ g.drawImage(meadowLayer,0,0)
+}
 // Project the noon shadow onto the walking plane with the same camera as the legs.
 function cast(part,rx,rz,strength){
  let center=part.getWorldPosition(V())
@@ -1131,16 +1454,55 @@ for(let {lower} of legs){
  groundWash(toe,s*(.134+lift*.23),s*.035,.88*(1-smooth(lift/.26)))
 }
 g.globalAlpha=1
-let facePainted=false
-for(let [depth,x,y,sx,sy,ang,col,kind,extra,density] of list){
+let facePainted=false,clipWool=false
+for(let index=0;index<list.length;index++){
+ let row=list[index],depth=row[0],x=row[1],y=row[2],sx=row[3],sy=row[4],ang=row[5],col=row[6],kind=row[7],extra=row[8],density=row[9]
 if(kind==="patch")continue
+const fibre=kind==='lock'||kind==='floret'||kind==='mist'||kind==='wisp'||kind==='spark'
+
+if(kind==='pollen'){
+ g.setTransform(ratio,0,0,ratio,0,0);g.globalAlpha=sy
+ g.beginPath();g.arc(x[0],x[1],sx*.148,0,TAU)
+ g.fillStyle=y?'#ffbb35':'#e6552a';g.fill()
+ g.beginPath()
+ for(let i=2;i<x.length;i+=2){g.moveTo(x[0],x[1]);g.lineTo(x[i],x[i+1])}
+ g.lineWidth=max(.48,.041*sx);g.strokeStyle=y?'#ffbf38':'#eb5729';g.stroke()
+ g.beginPath()
+ for(let i=2;i<x.length;i+=2){
+  let radius=max(.48,sx*(i%6?.052:.069))
+  g.moveTo(x[i]+radius,x[i+1]);g.arc(x[i],x[i+1],radius,0,TAU)
+ }
+ g.fillStyle=y?'#ffe980':'#ffdf75';g.fill()
+ continue
+}
+if(kind==='corolla'){
+ let [px,py,r,branch]=extra,p=x
+ g.setTransform(ratio,0,0,ratio,0,0);g.globalAlpha=.97
+ tracePetal(g,p)
+ // The sunlit edge follows world up; pigment pools at the petal base.
+ let upper=smooth(.5+(py-p[19])/(2*r))
+ let wash=g.createRadialGradient(px,py,0,px,py,r*1.1)
+ wash.addColorStop(0,col);wash.addColorStop(.22,col)
+ wash.addColorStop(.84,branch?rimColors[Math.round(upper*37)]:y)
+ wash.addColorStop(1,branch?rimColors[Math.round(upper*64)]:y)
+ g.fillStyle=wash;g.fill()
+ if(r>7){
+  g.lineWidth=max(.38,r*.032);g.strokeStyle=branch?'#d4462350':'#ae342132';g.beginPath()
+  for(let i of [6,18,24]){
+   g.moveTo(.62*p[0]+.38*p[18],.62*p[1]+.38*p[19])
+   g.quadraticCurveTo((p[0]+p[i])*.5,(p[1]+p[i+1])*.5,
+    .32*p[0]+.51*p[i]+.17*p[18],.32*p[1]+.51*p[i+1]+.17*p[19])
+  }
+  g.stroke()
+  g.globalAlpha=.08+(branch?.56:.27)*upper;g.strokeStyle='#fff9d7';g.lineWidth=r*.061
+  g.beginPath();g.moveTo(p[6],p[7]);g.bezierCurveTo(p[8],p[9],p[10],p[11],p[12],p[13]);g.stroke()
+ }
+ continue
+}
 if(Array.isArray(x)){g.globalAlpha=1;g.setTransform(ratio,0,0,ratio,0,0);g.beginPath()
 if(kind==='portrait'||kind==='ear'){
 if(kind==='portrait')facePainted=true
-let ii=kind==='ear'?form.ear[1]:face.index.array
-for(let j=0;j<ii.length;j+=3){
-let a=x[ii[j]],b=x[ii[j+1]],c=x[ii[j+2]]
-if((b[0]-a[0])*(c[1]-a[1])>(c[0]-a[0])*(b[1]-a[1])){g.moveTo(...a);g.lineTo(...b);g.lineTo(...c);g.closePath()}}
+traceMesh(x,kind==='ear'?form.ear[1]:face.index.array)
 }else for(let pt of x)g.lineTo(...pt)
 if(!sx){
 g.closePath()
@@ -1181,37 +1543,26 @@ if(kind==='orange'||kind==='star'){
  }
  continue
 }
-if(kind==='corolla'){
- let [px,py,rad,branch]=extra
- gradient=g.createRadialGradient(px,py,0,px,py,rad)
- gradient.addColorStop(0,col);gradient.addColorStop(.21,col);gradient.addColorStop(.73,y)
- gradient.addColorStop(1,branch?'#fff0d6':y);g.globalAlpha=.99
- if(branch){
-  g.save();g.fillStyle=gradient;g.fill();g.clip()
-  let noon=g.createLinearGradient(px,py-rad,px,py+rad)
-  noon.addColorStop(0,'#fffbdc80');noon.addColorStop(.48,'#fff8d500');noon.addColorStop(1,'#f5754940')
-  g.fillStyle=noon;g.fill();g.restore();continue
- }
-}
-if(kind==='botany'||kind==='oval'){gradient=g.createLinearGradient(0,min(...ys),0,max(...ys));gradient.addColorStop(0,y);gradient.addColorStop(1,col);g.globalAlpha=.94}
+
+if(kind==='botany'||kind==='oval'||kind==='sepal'){gradient=g.createLinearGradient(0,min(...ys),0,max(...ys));gradient.addColorStop(0,y);gradient.addColorStop(1,col);g.globalAlpha=.94}
 if(kind==='bob'){
  let wash=g.createLinearGradient(0,min(...ys),0,max(...ys))
- wash.addColorStop(0,'#fffdf1');wash.addColorStop(.47,'#fffdf0');wash.addColorStop(.84,'#ffdec0');wash.addColorStop(1,'#f2af98')
- g.save();g.shadowBlur=ratio*(max(...ys)-min(...ys))*.075;g.shadowColor='#ac47263c';g.shadowOffsetY=ratio*(max(...ys)-min(...ys))*.045;g.fillStyle=wash;g.fill();g.restore();continue
+ wash.addColorStop(0,'#fffdf1');wash.addColorStop(.47,'#fffdf0');wash.addColorStop(.84,'#ffe8cc');wash.addColorStop(1,'#ffdabf')
+ g.save();g.shadowBlur=ratio*(max(...ys)-min(...ys))*.075;g.shadowColor='#cd7c4b10';g.shadowOffsetY=ratio*(max(...ys)-min(...ys))*.045;g.fillStyle=wash;g.fill();g.restore();continue
 }
 if(kind==='portrait'||kind==='ear'){
  let xs=x.map(v=>v[0]),cx=(min(...xs)+max(...xs))/2,cy=(min(...ys)+max(...ys))/2
  let dx=.59*(max(...xs)-min(...xs))*lightScreen.x,dy=-.52*(max(...ys)-min(...ys))
  let fill=g.createLinearGradient(cx+dx,cy+dy,cx-dx,cy-dy)
- fill.addColorStop(0,'#fffef1');fill.addColorStop(.41,kind==='portrait'?'#fff2da':'#fff1d6')
- fill.addColorStop(.713,kind==='ear'?'#ffd8b9':'#ffd4b8');fill.addColorStop(1,kind==='portrait'?'#ffcfaf':'#f4b097')
+ fill.addColorStop(0,'#fffef1');fill.addColorStop(.38,kind==='portrait'?'#fff2da':'#fff1d6')
+ fill.addColorStop(.713,kind==='ear'?'#ffd8b9':'#ffdabe');fill.addColorStop(1,kind==='portrait'?'#ffcfaf':'#f4b097')
  g.save();g.fillStyle=fill;g.fill();g.clip()
  if(kind==='portrait'){
   for(let side of [-1,1]){
    let p=head3.localToWorld(V(.252*side,-.026,.203)).applyMatrix4(cam.matrixWorldInverse)
    let px=w*.5-p.x*foc/p.z,py=h*.5+p.y*foc/p.z,r=-.287*foc/p.z
    let blush=g.createRadialGradient(px,py,0,px,py,r)
-   blush.addColorStop(0,'#ff9e6960');blush.addColorStop(.58,'#ffad8038');blush.addColorStop(1,'#ffad8200')
+   blush.addColorStop(0,'#ff996974');blush.addColorStop(.58,'#ffaf8140');blush.addColorStop(1,'#ffad8200')
    g.globalAlpha=smooth((side*sight.x+.48*sight.z)/.55);g.fillStyle=blush;g.fill()
   }
   g.globalAlpha=1
@@ -1219,7 +1570,7 @@ if(kind==='portrait'||kind==='ear'){
   let bridge=faceMesh.localToWorld(V(0,.247,.304)).applyMatrix4(cam.matrixWorldInverse)
   let bx=w*.5-bridge.x*foc/bridge.z,by=h*.5+bridge.y*foc/bridge.z
   let nose=faceMesh.localToWorld(V(0,-.09,.646)).applyMatrix4(cam.matrixWorldInverse)
-  let nx=w*.5-nose.x*foc/nose.z,ny=h*.5+nose.y*foc/nose.z,nr=-.16*foc/nose.z
+  let nx=w*.5-nose.x*foc/nose.z,ny=h*.5+nose.y*foc/nose.z,nr=-.174*foc/nose.z
   g.save()
   g.globalAlpha=.96*smooth((sight.z+.61)/.76)
   g.translate((bx+nx)*.5,(by+ny)*.5)
@@ -1237,6 +1588,15 @@ if(kind==='portrait'||kind==='ear'){
   let soft=g.createRadialGradient(cx,cy-dy,0,cx,cy-dy,-dy*.71)
   soft.addColorStop(0,'#ef87671a');soft.addColorStop(1,'#ffb99700')
   g.fillStyle=soft;g.fill()
+  // A dry-brush wash on the skin side of the guard never crosses the eye ink.
+  let strength=smooth((sight.z+.48)/.61)
+  for(let j=0;j<cheekEdge.length;j++){
+   let [px,py,z,hairY]=cheekEdge[j]
+   let r=nr*(.93+.19*cos(22*hairY))
+   g.globalAlpha=strength*.21*smooth((.34-z)/.097)
+   g.drawImage(stamp(hairY<-.12?'#ffe9cf':'#fff7df','mist'),px-r,py-r,2*r,2*r)
+  }
+  g.globalAlpha=1
   for(let {side,center} of eyes){
    let facing=.73*sight.z+.75*side*sight.x
    let alpha=smooth((facing+.06)/.43)
@@ -1255,26 +1615,31 @@ if(kind==='portrait'||kind==='ear'){
  g.fill();g.restore();continue}
 if(kind==='cloud')g.globalAlpha=.76;g.fillStyle=gradient;g.fill();continue}
 g.lineWidth=2*sx;g.strokeStyle=y;g.stroke();continue}
-let C=cos(ang)*ratio,S=sin(ang)*ratio
-let clipWool=false
-if(facePainted&&faceGuard&&(kind==='floret'||kind==='mist'||kind==='wisp'||kind==='spark')){
- const [l,r,top,bottom]=guardBounds,pad=max(sx,sy)*1.6
+let gain=kind==='lock'?1.54:kind==='floret'?1.46:kind==='mist'?1.42:1.04
+sx*=gain;sy*=gain
+// Only reject dabs whose full, rotated rectangle lies beyond the canvas.
+let C=cos(ang),S=sin(ang)
+if(x<0||x>w||y<0||y>h){
+ let rx=abs(C)*sx+abs(S)*sy,ry=abs(C)*sy+abs(S)*sx
+ if(x+rx<0||x-rx>w||y+ry<0||y-ry>h)continue
+}
+C*=ratio;S*=ratio
+if(facePainted&&faceGuard&&fibre){
+ const [l,r,top,bottom]=guardBounds,pad=max(sx,sy)*1.11
  if(x+pad>l&&x-pad<r&&y+pad>top&&y-pad<bottom){
   g.save();g.setTransform(ratio,0,0,ratio,0,0);g.clip(faceGuard,'evenodd');clipWool=true
  }
 }
-g.setTransform(C,S,-S,C,x*ratio,y*ratio);g.globalAlpha=kind=='wisp'?.51:kind=='mist'?.52:kind=='floret'?(col==='#fffef3'?.76:col==='#fffdf0'?.79:col==='#ffe7d1'?.41:col==='#ffe0c6'||col==='#ffd3b8'?.57:.34):1-.27*smooth((depth-13)/2)
+g.setTransform(C,S,-S,C,x*ratio,y*ratio);g.globalAlpha=kind=='lock'?.44*density:kind=='wisp'?.71:kind=='mist'?.37:kind=='floret'?(col==='#fffef3'?.76:col==='#fffdf0'?.79:col==='#ffe7d1'?.41:col==='#ffe0c6'||col==='#ffd3b8'?.57:.34):1-.27*smooth((depth-13)/2)
 if(kind==='floret')g.globalAlpha*=density
-let gain=kind=='floret'?1.46:kind=='mist'?1.42:kind=='patch'?1.48:1.04
-sx*=gain;sy*=gain
 g.drawImage(stamp(col,kind),-sx,-sy,2*sx,2*sy)
-if(kind==='floret'&&extra>.015){
+if((kind==='floret'||kind==='lock')&&extra>.049){
  g.globalAlpha*=extra;g.drawImage(stamp('#e78c76','mist'),-sx,-sy,2*sx,2*sy)
 }
-if(clipWool)g.restore()
+if(clipWool){g.restore();clipWool=false}
 }
 g.setTransform(ratio,0,0,ratio,0,0)
-drawGarden(foc)
+drawGarden(foc,key)
 g.globalAlpha=1
 }}
 }

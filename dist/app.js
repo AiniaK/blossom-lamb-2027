@@ -824,7 +824,7 @@ let g=view.getContext('2d'),ratio,cache=new WeakMap,pigments=new Map,sm=new T.Ma
 // Project the botanical meshes into a lower-resolution depth-of-field pass.
 const gardenCanvas=document.createElement('canvas'),brush=gardenCanvas.getContext('2d')
 const defocus=document.createElement('canvas'),soft=defocus.getContext('2d')
-let gardenKey
+let gardenKey,printing=false
 // A cupped plum petal in its local frame. The rim lifts away from the
 // receptacle and curves inward slightly between the two rounded lobes.
 const rimColors=Array.from({length:65},(_,i)=>'rgb(255,'+Math.round(216+34*i/64)+','+Math.round(170+59*i/64)+')')
@@ -848,9 +848,11 @@ function tracePetal(ctx,p){
  ctx.closePath()
 }
 function drawGarden(foc,key){
- if(key!==gardenKey){
- gardenKey=key
- const scale=.42
+ const gKey=printing?key+':p':key
+ if(gKey!==gardenKey){
+ gardenKey=gKey
+ const defocusScale=printing?min(.215,182/h):.215
+ const scale=printing?defocusScale*2:.42
  if(gardenCanvas.width!==Math.ceil(w*scale)||gardenCanvas.height!==Math.ceil(h*scale)){
   gardenCanvas.width=Math.ceil(w*scale);gardenCanvas.height=Math.ceil(h*scale)
  }
@@ -925,7 +927,7 @@ function drawGarden(foc,key){
   }
  }
  // Downsample and blend shifted passes even on browsers without Canvas filters.
- let dw=Math.ceil(w*.215),dh=Math.ceil(h*.215)
+ let dw=Math.ceil(w*defocusScale),dh=Math.ceil(h*defocusScale)
  if(defocus.width!==dw||defocus.height!==dh){defocus.width=dw;defocus.height=dh}
  soft.clearRect(0,0,dw,dh)
  soft.globalCompositeOperation='lighter';soft.globalAlpha=.2
@@ -1180,7 +1182,7 @@ function groundWash(pt,rx,ry,strength){
  g.drawImage(groundShadow,x-rx,y-ry,2*rx,2*ry)
 }
 
-return {print(out){let prev=g,n=ratio;try{g=out;ratio=1;this.render()}finally{g=prev;ratio=n}},setPixelRatio(n){ratio=min(1.5,n)},setSize(x,y){view.width=x*ratio;view.height=y*ratio},render(){
+return {print(out){let prev=g,n=ratio;try{g=out;ratio=1;printing=true;this.render()}finally{g=prev;ratio=n;printing=false}},setPixelRatio(n){ratio=min(1.5,n)},setSize(x,y){view.width=x*ratio;view.height=y*ratio},render(){
 scene.updateMatrixWorld();cam.updateMatrixWorld();vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
 g.setTransform(ratio,0,0,ratio,0,0);g.drawImage(sky,0,0,w,h)
 const foc=h*.5*cam.projectionMatrix.elements[5]

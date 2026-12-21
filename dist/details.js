@@ -27,14 +27,18 @@ let az=0,target=0,drag,tilt=0
 const interaction=document.querySelector('main')
 interaction.onpointerdown=e=>{
  if(stage!='pick'||e.target.closest('#restart,#sound,footer'))return
- drag=[e.clientX,target,e.clientY,tilt]
+ drag=[e.clientX,az,e.clientY,tilt]
+ drag.pointer=e.pointerId;drag.direct=e.pointerType==='touch'
  if(!e.target.closest('button'))interaction.setPointerCapture(e.pointerId)}
 interaction.onpointermove=e=>{
- if(!drag||Math.hypot(e.clientX-drag[0],e.clientY-drag[2])<6)return
+ if(!drag||drag.pointer!==e.pointerId)return
+ if(!drag.moved&&Math.hypot(e.clientX-drag[0],e.clientY-drag[2])<6)return
+ drag.moved=true
  if(!interaction.hasPointerCapture(e.pointerId))interaction.setPointerCapture(e.pointerId)
  target=drag[1]+(drag[0]-e.clientX)*4.3/min(w,h)
+ if(drag.direct)az=target
  tilt=max(-.07,min(.18,drag[3]+(e.clientY-drag[2])/h*.54))}
-interaction.onpointerup=interaction.onpointercancel=()=>drag=null
+interaction.onpointerup=interaction.onpointercancel=e=>{if(drag?.pointer===e.pointerId)drag=null}
 onkeydown=e=>{if(stage=='pick'&&['ArrowLeft','ArrowRight'].includes(e.key))target+=e.key=='ArrowLeft'?-.26:.26}
 function model(parent,name,col,x=0,y=0,z=0){
 let [v,f]=form[name],geometry=new T.BufferGeometry()
@@ -43,4 +47,4 @@ let o=mesh(parent,geometry,col,x,y,z);o.name=name;return o}
 function hull(p){
 p.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);let h=[]
 for(let k=0;k<2;k++){let start=h.length
-for(let c of p){while(h.length>=start+2){let a=h.at(-2),b=h.at(-1);if((b[0]-a[0])*(c[1]-a[1])>(b[1]-a[1])*(c[0]-a[0]))break;h.pop()}h.push(c)}h.pop();p.reverse()}return h}
+for(let c of p){while(h.length>=start+2){let a=h[h.length-2],b=h[h.length-1];if((b[0]-a[0])*(c[1]-a[1])>(b[1]-a[1])*(c[0]-a[0]))break;h.pop()}h.push(c)}h.pop();p.reverse()}return h}

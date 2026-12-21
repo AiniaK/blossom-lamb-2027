@@ -801,12 +801,7 @@ save.onclick=async()=>{
   }
   shareButton.hidden=!job.file;shareButton.disabled=false
   const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
-  note.textContent=apple&&job.file?'在分享選單選擇「儲存影像」\n也可以長按圖片儲存。':(mobile||w<=600)?'長按圖片儲存這份祝福，\n或點「下載圖片」。':'點「下載圖片」即可收藏這份祝福。'
-  if(mobile&&job.file){
-   if(navigator.userActivation?.isActive===false){
-    note.textContent=apple?'點「分享圖片」後選擇「儲存影像」，\n或長按圖片儲存。':'點「分享圖片」開啟分享選單，\n也可以長按圖片儲存。'
-   }else await shareWallpaper(job)
-  }
+  note.textContent=mobile&&job.file?(apple?'點「分享圖片」後選擇「儲存影像」，\n或長按圖片儲存。':'點「分享圖片」開啟分享選單，\n也可以長按圖片儲存。'):(mobile||w<=600)?'長按圖片儲存這份祝福，\n或點「下載圖片」。':'點「下載圖片」即可收藏這份祝福。'
  }catch{
   if(job===wallpaperJob)note.textContent='桌布製作失敗，請關閉預覽後再試一次。'
  }

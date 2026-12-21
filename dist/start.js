@@ -1,3 +1,3 @@
 const code=document.createElement('script')
-code.src='app.js?v=30'
+code.src='app.js?v=31'
 document.body.append(code)

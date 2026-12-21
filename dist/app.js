@@ -632,7 +632,8 @@ function walkLeg(leg,u,sway,bounce,restStep){
 
 let lastFrame=0
 function frame(now){
-if(stage==='gift'&&now-lastFrame<66){requestAnimationFrame(frame);return}
+if(preview.hasAttribute('open')){previewPaused=true;return}
+if(stage==='gift'&&!drag&&az===target&&now-lastFrame<66){requestAnimationFrame(frame);return}
 t=now/1000;let run=stage=='run',u=stage=='intro'?0:run?clamp((t-started)/duration):1,p=smooth(u)
 if(run&&u>=1)arrive()
 let elapsed=min(.1,(now-lastFrame)*.001);lastFrame=now;let ease=1-Math.exp(-elapsed*4);mx+=(tx-mx)*ease;my+=(ty-my)*ease
@@ -679,7 +680,7 @@ let angle=az
 let near=max(7.52,5.16/(w/h)),far=max(11.32,5.94/(w/h))
 let D=(near*p+max(10.3,6.12/(w/h))*(1-p))*(1-fly)+far*fly
 cam.userData.orbitDistance=D
-cam.position.set(x+D*sin(angle),1.73+tilt*D*(1-fly),D*cos(angle))
+cam.position.set(x+D*sin(angle),1.73+tilt*D,D*cos(angle))
 cam.lookAt(x,(2.56-.61*p)*(1-fly)+2.31*fly,0)
 cam.updateMatrixWorld()
 let wind=sin(1.26*t)+.36*sin(t*2.47)
@@ -720,11 +721,26 @@ if(stage==='pick'){
  }
 }
 requestAnimationFrame(frame)}
-// Render the same camera, orbit and selected model directly at phone resolution.
-save.onclick=async()=>{
- await document.fonts.load('700 40px ming', '2027 · 滿身是福'+choice.slice(2).join(''))
- await document.fonts.ready
- if(!prize||stage!=='gift')return
+// Keep the selected camera and pose fixed until the preview closes.
+const preview=$('#wallpaper'),picture=$('#wallpaperImage'),note=$('#wallpaperNote')
+const shareButton=$('#sharePicture'),download=$('#downloadPicture'),closePreview=$('#wallpaperClose')
+let wallpaperJob=null,previewPaused=false
+function releaseWallpaper(){
+ const url=wallpaperJob?.url
+ wallpaperJob=null
+ // Allow outstanding downloads and long-press actions to finish.
+ if(url)setTimeout(()=>URL.revokeObjectURL(url),60000)
+ picture.hidden=download.hidden=shareButton.hidden=true
+ picture.removeAttribute('src');download.removeAttribute('href')
+ if(previewPaused){previewPaused=false;requestAnimationFrame(frame)}
+ save.focus({preventScroll:true})
+}
+closePreview.onclick=()=>{
+ if(typeof preview.close==='function')preview.close()
+ else{preview.removeAttribute('open');releaseWallpaper()}
+}
+preview.addEventListener('close',releaseWallpaper)
+function drawWallpaper(){
  let a=document.createElement('canvas');a.width=1080;a.height=1920
  let g=a.getContext('2d'),ow=w,oh=h,old=cam.aspect
  try{
@@ -737,20 +753,63 @@ save.onclick=async()=>{
  g.textAlign='center';g.fillStyle='#254c62';g.font='700 40px ming';g.fillText('2027  ·  滿身是福',540,142)
  g.font='700 86px ming';g.fillText(choice[2],540,260)
  g.font='700 40px ming';g.fillText(choice[3],540,341);g.fillText(choice[4],540,411)
- let name='滿身是福-'+choice[2]+'.png'
- save.disabled=true;save.textContent='製作中…'
- a.toBlob(blob=>{
-  save.disabled=false;save.textContent='收藏桌布'
-  if(!blob)return
-  let url=URL.createObjectURL(blob),link=document.createElement('a')
-  link.download=name;link.href=url;document.body.append(link);link.click();link.remove()
-  let photo=document.createElement('img')
-  photo.onload=()=>{
-   if(stage==='gift')save.textContent='桌布已產生'
-   setTimeout(()=>{save.textContent='收藏桌布'},2200)
+ return a
+}
+async function shareWallpaper(job){
+ if(!job?.file||job!==wallpaperJob||shareButton.disabled)return
+ shareButton.disabled=true
+ try{
+  // Send only the PNG. Extra text can change which photo actions iOS offers.
+  await navigator.share({files:[job.file]})
+ }catch(error){
+  if(job===wallpaperJob&&error.name!=='AbortError'){
+   note.textContent='請再點一次「分享圖片」，或直接下載圖片。'
   }
-  photo.src=url;setTimeout(()=>URL.revokeObjectURL(url),60000)
- },'image/png')
+ }finally{
+  if(job===wallpaperJob)shareButton.disabled=false
+ }
+}
+shareButton.onclick=()=>shareWallpaper(wallpaperJob)
+save.onclick=async()=>{
+ if(!prize||stage!=='gift'||wallpaperJob)return
+ const job=wallpaperJob={file:null}
+ drag=null
+ note.textContent='正在製作桌布…'
+ if(typeof preview.showModal==='function')preview.showModal()
+ else{preview.classList.add('fallback');preview.setAttribute('open','');closePreview.focus()}
+ try{
+  if(document.fonts){
+   await document.fonts.load('700 40px ming','2027 · 滿身是福'+choice.slice(2).join('')).catch(()=>{})
+  }
+  if(job!==wallpaperJob)return
+  const canvas=drawWallpaper()
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
+  if(job!==wallpaperJob)return
+  if(!blob)throw Error('PNG encoding failed')
+  const name='滿身是福-'+choice[2]+'.png'
+  const url=URL.createObjectURL(blob)
+  job.url=url
+  picture.alt=choice[2]+'・滿身是福羊年桌布'
+  picture.src=url;download.href=url;download.download=name
+  picture.hidden=download.hidden=false
+  const mobile=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
+  if(navigator.share&&navigator.canShare&&typeof File==='function'){
+   try{
+    const file=new File([blob],name,{type:'image/png'})
+    if(navigator.canShare({files:[file]}))job.file=file
+   }catch{/* Keep long press and the direct download available. */}
+  }
+  shareButton.hidden=!job.file;shareButton.disabled=false
+  const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+  note.textContent=apple&&job.file?'在分享選單選擇「儲存影像」\n也可以長按圖片儲存。':(mobile||w<=600)?'長按圖片儲存這份祝福，\n或點「下載圖片」。':'點「下載圖片」即可收藏這份祝福。'
+  if(mobile&&job.file){
+   if(navigator.userActivation?.isActive===false){
+    note.textContent=apple?'點「分享圖片」後選擇「儲存影像」，\n或長按圖片儲存。':'點「分享圖片」開啟分享選單，\n也可以長按圖片儲存。'
+   }else await shareWallpaper(job)
+  }
+ }catch{
+  if(job===wallpaperJob)note.textContent='桌布製作失敗，請關閉預覽後再試一次。'
+ }
 }
 let playing=false
 function chime(){}

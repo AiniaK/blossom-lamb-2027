@@ -1,0 +1,8 @@
+# macOS
+.DS_Store
+._*
+
+# Local reference & review artifacts
+references/
+review/
+*.log

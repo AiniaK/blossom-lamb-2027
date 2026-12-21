@@ -25,10 +25,13 @@ function blessingFor(type){
 }
 let az=0,target=0,drag,tilt=0
 const interaction=document.querySelector('main')
+function canOrbit(){
+ return (stage==='pick'||stage==='gift')&&!document.querySelector('#wallpaper[open]')
+}
 interaction.onpointerdown=e=>{
- if(stage!='pick'||e.target.closest('#restart,#sound,footer'))return
+ if(!canOrbit()||!e.isPrimary||e.target.closest('button,footer'))return
  drag=[e.clientX,az,e.clientY,tilt]
- drag.pointer=e.pointerId;drag.direct=e.pointerType==='touch'
+ drag.pointer=e.pointerId;drag.direct=e.pointerType==='touch'||stage==='gift'
  if(!e.target.closest('button'))interaction.setPointerCapture(e.pointerId)}
 interaction.onpointermove=e=>{
  if(!drag||drag.pointer!==e.pointerId)return
@@ -39,7 +42,7 @@ interaction.onpointermove=e=>{
  if(drag.direct)az=target
  tilt=max(-.07,min(.18,drag[3]+(e.clientY-drag[2])/h*.54))}
 interaction.onpointerup=interaction.onpointercancel=e=>{if(drag?.pointer===e.pointerId)drag=null}
-onkeydown=e=>{if(stage=='pick'&&['ArrowLeft','ArrowRight'].includes(e.key))target+=e.key=='ArrowLeft'?-.26:.26}
+onkeydown=e=>{if(canOrbit()&&['ArrowLeft','ArrowRight'].includes(e.key))target+=e.key=='ArrowLeft'?-.26:.26}
 function model(parent,name,col,x=0,y=0,z=0){
 let [v,f]=form[name],geometry=new T.BufferGeometry()
 geometry.setAttribute('position',new T.Float32BufferAttribute(v,3));geometry.setIndex(f);geometry.computeVertexNormals()

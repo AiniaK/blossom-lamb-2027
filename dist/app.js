@@ -632,7 +632,7 @@ function walkLeg(leg,u,sway,bounce,restStep){
 
 let lastFrame=0
 function frame(now){
-if(preview.hasAttribute('open')){previewPaused=true;return}
+if(wallpaperJob||preview.hasAttribute('open')){previewPaused=true;return}
 if(stage==='gift'&&!drag&&az===target&&now-lastFrame<66){requestAnimationFrame(frame);return}
 t=now/1000;let run=stage=='run',u=stage=='intro'?0:run?clamp((t-started)/duration):1,p=smooth(u)
 if(run&&u>=1)arrive()
@@ -770,13 +770,15 @@ async function shareWallpaper(job){
  }
 }
 shareButton.onclick=()=>shareWallpaper(wallpaperJob)
+function openPreview(){
+ if(typeof preview.showModal==='function')preview.showModal()
+ else{preview.classList.add('fallback');preview.setAttribute('open','')}
+}
 save.onclick=async()=>{
  if(!prize||stage!=='gift'||wallpaperJob)return
  const job=wallpaperJob={file:null}
  drag=null
- note.textContent='正在製作桌布…'
- if(typeof preview.showModal==='function')preview.showModal()
- else{preview.classList.add('fallback');preview.setAttribute('open','');closePreview.focus()}
+ save.disabled=true
  try{
   if(document.fonts){
    await document.fonts.load('700 40px ming','2027 · 滿身是福'+choice.slice(2).join('')).catch(()=>{})
@@ -791,6 +793,8 @@ save.onclick=async()=>{
   job.url=url
   picture.alt=choice[2]+'・滿身是福羊年桌布'
   picture.src=url;download.href=url;download.download=name
+  if(typeof picture.decode==='function')await picture.decode().catch(()=>{})
+  if(job!==wallpaperJob)return
   picture.hidden=download.hidden=false
   const mobile=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
   if(navigator.share&&navigator.canShare&&typeof File==='function'){
@@ -802,8 +806,14 @@ save.onclick=async()=>{
   shareButton.hidden=!job.file;shareButton.disabled=false
   const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
   note.textContent=mobile&&job.file?(apple?'點「分享圖片」後選擇「儲存影像」，\n或長按圖片儲存。':'點「分享圖片」開啟分享選單，\n也可以長按圖片儲存。'):(mobile||w<=600)?'長按圖片儲存這份祝福，\n或點「下載圖片」。':'點「下載圖片」即可收藏這份祝福。'
+  openPreview()
  }catch{
-  if(job===wallpaperJob)note.textContent='桌布製作失敗，請關閉預覽後再試一次。'
+  if(job===wallpaperJob){
+   note.textContent='桌布製作失敗，請關閉預覽後再試一次。'
+   openPreview()
+  }
+ }finally{
+  save.disabled=false
  }
 }
 let playing=false
